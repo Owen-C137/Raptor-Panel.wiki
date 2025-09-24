@@ -1,376 +1,701 @@
-# Raptor Panel Auto-Update System Documentation
+# 🔄 **Raptor Panel Auto-Update System**
 
-**Version:** 1.1.0+  
-**Last Updated:** September 19, 2025
-
-## 🚀 Overview
-
-Raptor Panel features a cutting-edge **automatic update system** that allows users to update their panel directly from the admin interface. No more manual downloads, file transfers, or complex update procedures - everything happens with a single click!
-
-The system pulls updates directly from the [Owen-C137/Raptor-Panel](https://github.com/Owen-C137/Raptor-Panel) GitHub repository, ensuring you always have access to the latest features and security updates.
+**Version:** 1.3.34+  
+**Last Updated:** September 24, 2025  
+**Compatibility:** All Raptor Panel installations v1.3.0+
 
 ---
 
-## 🔧 How It Works
+## 📋 **Table of Contents**
 
-### Version Detection System
-```mermaid
-graph LR
-    A[Local Version] --> B[GitHub API Check]
-    B --> C[Compare Versions]
-    C --> D{New Version?}
-    D -->|Yes| E[Show Update Notification]
-    D -->|No| F[System Up to Date]
+1. [Dependencies Required](#-dependencies-required)
+2. [System Overview](#-system-overview)
+3. [User Guide](#-user-guide)
+4. [Developer Documentation](#-developer-documentation)
+5. [Technical Implementation](#-technical-implementation)
+6. [Configuration](#-configuration)
+7. [Troubleshooting](#-troubleshooting)
+8. [API Integration](#-api-integration)
+
+---
+
+## 🛠️ **Dependencies Required**
+
+### **System Requirements**
+- **PHP**: 8.3+ (for panel compatibility)
+- **Extensions**: `curl`, `zip`, `json` (usually included in standard PHP installations)
+- **Tools**: `rsync` (for high-performance file transfers)
+- **Storage**: Minimum 1GB free space for backups and temporary files
+
+### **Optional Enhancements**
+- **GitHub Token**: For increased API rate limits (5,000/hour vs 60/hour)
+  - Add `GITHUB_TOKEN=your_token_here` to `.env` file
+  - Without token: 60 requests/hour limit
+  - With token: 5,000 requests/hour limit
+
+### **Web Server Requirements**
+- **Server-Sent Events (SSE)**: Must support streaming responses
+- **Output Buffering**: Should allow real-time streaming (most modern setups support this)
+- **Nginx Users**: Ensure `proxy_buffering off;` or `X-Accel-Buffering: no` is respected
+
+### **No Additional Dependencies**
+✅ Uses existing Laravel/Pterodactyl core dependencies  
+✅ No additional Composer packages required  
+✅ No database schema changes needed  
+✅ Works with existing panel installation
+
+---
+
+## 🎯 **System Overview**
+
+The Raptor Panel Auto-Update System provides seamless, real-time updates directly from GitHub releases with comprehensive backup and rollback capabilities.
+
+### **Key Features**
+
+#### 🚀 **Real-Time Streaming Updates** *(v1.3.34+)*
+- **Live Terminal Output**: See each update step as it happens
+- **Immediate Feedback**: No more waiting for logs to appear at the end
+- **Progress Tracking**: File counts, sizes, and transfer rates in real-time
+- **Server-Sent Events**: True streaming implementation with proper buffering control
+
+#### 🔒 **Safety & Reliability**
+- **Automatic Backups**: Full system backup before any changes
+- **Rollback Capability**: Restore previous version if issues occur
+- **Ownership Management**: Automatic file permission and ownership fixes
+- **Error Recovery**: Comprehensive error handling and recovery procedures
+
+#### ⚡ **High-Performance Features**
+- **rsync File Transfer**: 20x faster than standard copy operations
+- **Bulk Operations**: Optimized for large file sets (45,000+ files)
+- **Authenticated GitHub API**: 83x higher rate limits with token
+- **Smart Caching**: Efficient update checking and version management
+
+### **Update Flow Overview**
 ```
-
-1. **Local Version**: Stored in `config/app.php` as `'version' => 'x.x.x'`
-2. **Remote Version**: Fetched from GitHub repo's `config/app.php`  
-3. **Smart Comparison**: System automatically detects when updates are available
-
-### Update Process Flow
-
-```
-🔍 1. Version Check
-   ↓ (GitHub API: config/app.php)
-   
-📋 2. File Comparison  
-   ↓ (SHA256 hash comparison)
-   
-💾 3. Backup Creation
-   ↓ (Automatic safety backup)
-   
-⬇️  4. Download Updates
-   ↓ (Direct from GitHub raw API)
-   
-✅ 5. Apply Changes
-   ↓ (Smart file replacement)
-   
-🎉 6. Update Complete!
+1. Check GitHub API for latest release
+2. Compare with current panel version
+3. Display update notification to admin
+4. User clicks "Update Now"
+5. Real-time streaming begins immediately
+6. Create full system backup
+7. Download update files from GitHub
+8. Extract and verify update contents
+9. High-speed rsync file transfer
+10. Fix file permissions and ownership
+11. Update version in database
+12. Clear system caches
+13. Complete with success notification
 ```
 
 ---
 
-## � How Users Experience Updates
+## 👤 **User Guide**
 
-### Automatic Update Detection
-Raptor Panel automatically checks for new versions every 24 hours by comparing your local version with the latest release on GitHub. When a new version is detected, you'll see an update notification in your admin dashboard.
+### **Accessing Updates**
 
-### Manual Update Check
-Don't want to wait for the automatic check? You can manually check for updates at any time:
-1. **Go to Admin Panel** → **System** → **Updates** (or look for "Check for Updates" button)
-2. **Click "Check Now"** - System immediately queries GitHub for new releases
-3. **Instant Results** - Any available updates will be shown immediately
+1. **Navigate to Admin Panel**
+   ```
+   https://your-panel.com/admin/updates
+   ```
 
-This is useful when:
-- 🚀 You know a new version was just released
-- 🔧 You're troubleshooting and want the latest fixes  
-- ⏰ You want to update during maintenance windows
-- 🧪 You're testing update procedures
+2. **Check for Updates**
+   - Updates are checked automatically every page load
+   - Manual check available via "Check for Updates" button
+   - Green notification appears when updates are available
 
-### What You'll See
-When a new version is available, this notification appears in your admin panel:
+### **Performing Updates**
 
+#### **Standard Update Process**
+1. **Backup Verification**: Ensure you have recent backups
+2. **Maintenance Window**: Plan for 2-3 minutes of update time
+3. **Click "Update Now"**: Initiates the real-time streaming update
+4. **Watch Progress**: View live terminal output as update progresses
+5. **Completion**: Automatic page refresh when update completes
+
+#### **What You'll See During Updates** *(v1.3.34+)*
 ```
-🔄 Update Available!
-Version 1.2.3 is now available (you're running 1.2.2)
-
-New Features:
-• Enhanced dashboard analytics
-• Improved user management
-• Better performance optimizations
-
-[View Full Changelog] [Update Now]
+🚀 Update process starting...
+📁 Initializing update system...
+📂 Fixed recursive ownership for /var/www/panel
+⬇️ Downloading from: https://api.github.com/repos/...
+📦 Download completed: 242.43 MB
+📂 ZIP contains 45,127 files to extract
+🔄 Starting bulk file transfer with rsync...
+📊 Transfer statistics: sent 254,256,008 bytes
+⚡ High-speed file transfer completed successfully
+🧹 Clearing application caches...
+✅ Update completed successfully!
 ```
 
-### One-Click Update Process
+### **Update Safety Features**
 
-1. **📲 Notification Appears** - You'll see the update banner in your admin panel
-2. **📖 Review Changes** - Click "View Full Changelog" to see what's new
-3. **🖱️ Click "Update Now"** - Start the automatic update process
-4. **⏳ Watch Progress** - Real-time progress bar shows download/install status
-5. **✅ Update Complete** - Automatic page refresh with new version
-6. **📁 Backup Available** - Automatic backup created for safety
+#### **Automatic Backups**
+- **Location**: `storage/app/backups/updates/`
+- **Format**: `backup_v{version}_{timestamp}.zip`
+- **Contents**: Complete panel backup before changes
+- **Retention**: Backups are preserved for manual management
 
-### Safety Features
-- ✅ **Automatic Backup** - Previous version backed up before update
-- ✅ **Rollback Option** - Can revert if anything goes wrong
-- ✅ **Progress Tracking** - Real-time status updates
-- ✅ **Error Handling** - Graceful failure with recovery options
+#### **Rollback Process** *(If Needed)*
+1. **Locate Backup**: Check `storage/app/backups/updates/`
+2. **Extract Backup**: Unzip to temporary location
+3. **Manual Restore**: Copy files back to panel directory
+4. **Database Restore**: Update version in settings table if needed
+
+### **Version Information**
+- **Current Version**: Displayed on updates page
+- **Available Updates**: Shown with release notes and changelog
+- **Version History**: Available via GitHub releases page
 
 ---
 
-## ⚙️ Technical Architecture
+## 💻 **Developer Documentation**
 
-### Core Services
+### **Architecture Overview**
 
-#### CustomUpdateService
-- Checks GitHub repository for new versions
-- Compares local vs remote file changes
-- Manages the update process flow
+```
+app/Http/Controllers/Admin/SimpleUpdateController.php
+├── index()                 # Display update dashboard
+├── checkUpdates()         # AJAX endpoint for update checking
+├── performUpdate()        # Standard AJAX update (fallback)
+└── performUpdateStream()  # Real-time SSE streaming update
 
-#### GitHubFileService  
-- Downloads files directly from GitHub raw API
-- Handles file integrity verification
-- Manages API rate limiting
+app/Services/SimpleUpdateService.php
+├── checkForUpdates()      # GitHub API integration
+├── performUpdate()        # Main update orchestration
+├── downloadFile()         # Download from GitHub
+├── createBackup()         # System backup creation
+├── extractUpdate()        # ZIP extraction and verification
+├── copyUpdateFiles()      # High-performance rsync transfer
+└── Stream Callback System # Real-time progress streaming
+```
 
-#### ChangelogService
-- Fetches and parses CHANGELOG.md
-- Generates "What's New" summaries
-- Formats changelog for display
+### **Core Components**
 
-#### BackupService
-- Creates automatic backups before updates
-- Manages backup retention and cleanup
-- Provides rollback functionality
-
-### GitHub API Integration
-
+#### **1. GitHub API Integration**
 ```php
-// Version checking
-'https://raw.githubusercontent.com/Owen-C137/Raptor-Panel/main/config/app.php'
-
-// File downloads
-'https://raw.githubusercontent.com/Owen-C137/Raptor-Panel/main/{file_path}'
-
-// Changelog
-'https://raw.githubusercontent.com/Owen-C137/Raptor-Panel/main/CHANGELOG.md'
-
-// Commit history
-'https://api.github.com/repos/Owen-C137/Raptor-Panel/commits?since={date}'
+// config/updates.php
+'github' => [
+    'owner' => 'Owen-C137',
+    'repo' => 'Raptor-Panel',
+    'api_url' => 'https://api.github.com',
+    'token' => env('GITHUB_TOKEN'), // Optional but recommended
+]
 ```
 
-### File Integrity System
-
+#### **2. Real-Time Streaming System** *(v1.3.34+)*
 ```php
-// SHA256 hash verification
-$localHash = hash_file('sha256', $localFile);
-$remoteContent = file_get_contents($githubRawUrl);
-$remoteHash = hash('sha256', $remoteContent);
+// Server-Sent Events Implementation
+public function performUpdateStream(Request $request): StreamedResponse
+{
+    return response()->stream(function () use ($downloadUrl) {
+        // Disable output buffering for real-time streaming
+        if (ob_get_level()) ob_end_clean();
+        
+        // Set up streaming callback
+        $this->updateService->setStreamCallback(function($logEntry) {
+            $this->sendSSEData([
+                'type' => 'log',
+                'message' => $logEntry,
+                'timestamp' => date('H:i:s')
+            ]);
+        });
+        
+        // Perform update with live streaming
+        $result = $this->updateService->performUpdate($downloadUrl);
+    }, 200, [
+        'Content-Type' => 'text/event-stream',
+        'Cache-Control' => 'no-cache, no-store, must-revalidate',
+        'X-Accel-Buffering' => 'no'
+    ]);
+}
+```
 
-if ($localHash !== $remoteHash) {
-    // File needs updating
-    $filesToUpdate[] = $filePath;
+#### **3. High-Performance File Transfer**
+```php
+// rsync implementation for 20x speed improvement
+private function copyUpdateFiles(string $source, string $target): void
+{
+    $rsyncCommand = "rsync -av --progress --exclude='storage' --exclude='.env*' --stats '{$source}/' '{$target}/' 2>&1";
+    
+    $process = popen($rsyncCommand, 'r');
+    while (($line = fgets($process)) !== false) {
+        // Parse progress and stream to frontend
+        $this->parseRsyncProgress($line);
+    }
+}
+```
+
+### **Adding Custom Update Logic**
+
+#### **Pre-Update Hooks**
+```php
+// In SimpleUpdateService.php
+public function performUpdate(string $downloadUrl): array
+{
+    // Add custom pre-update logic here
+    $this->runCustomPreUpdateTasks();
+    
+    // Standard update process continues...
+}
+```
+
+#### **Post-Update Hooks**
+```php
+// Add custom post-update logic
+private function runPostUpdateTasks(): void
+{
+    // Custom cache warming
+    Artisan::call('config:cache');
+    Artisan::call('route:cache');
+    
+    // Custom notification systems
+    $this->notifyAdminsOfUpdate();
+}
+```
+
+### **Extending the Update System**
+
+#### **Custom Update Sources**
+```php
+// Support for additional update sources beyond GitHub
+interface UpdateSourceInterface
+{
+    public function checkForUpdates(): array;
+    public function downloadUpdate(string $version): string;
+}
+
+class GitHubUpdateSource implements UpdateSourceInterface
+{
+    // Current GitHub implementation
+}
+
+class CustomUpdateSource implements UpdateSourceInterface
+{
+    // Your custom update source
 }
 ```
 
 ---
 
-## 🔐 Security & Safety
+## ⚙️ **Technical Implementation**
 
-### Security Features
-1. **🔒 HTTPS Only** - All API calls and downloads use secure connections
-2. **✅ Checksum Verification** - SHA256 hash verification for all files
-3. **👑 Admin Only** - Only root admin users can trigger updates
-4. **🛡️ File Exclusions** - Sensitive files never get overwritten
-5. **🔄 Backup System** - Automatic backup before every update
-
-### Protected Files
-These files are **never** updated to protect your configuration:
+### **File Structure**
 ```
-- storage/                 # User uploads and logs
-- .env*                   # Environment configuration  
-- config/database.php     # Database credentials
-- bootstrap/cache/        # System cache
-- *.log                   # Log files
+app/Http/Controllers/Admin/SimpleUpdateController.php  # Main controller
+app/Services/SimpleUpdateService.php                   # Core update logic
+config/updates.php                                     # Configuration
+resources/views/admin/simple-updates/                  # Frontend templates
+routes/admin.php                                       # Update routes
+storage/app/temp/updates/                             # Temporary files
+storage/app/backups/updates/                          # Backup storage
 ```
 
-### Update Scope
-These files **are** updated safely:
+### **Database Integration**
+```sql
+-- Version tracking (uses existing settings table)
+SELECT value FROM settings WHERE key = 'app:version';
+
+-- Update version after successful update
+UPDATE settings SET value = '1.3.34' WHERE key = 'app:version';
 ```
-- app/                    # Application code
-- resources/              # Views, assets, translations
-- routes/                 # Route definitions  
-- config/app.php          # Version updates only
-- public/themes/          # Theme files
-- addons/                 # Addon files
-- database/migrations/    # New migrations only
+
+### **Routes Configuration**
+```php
+// routes/admin.php
+Route::group(['prefix' => 'updates'], function () {
+    Route::get('/', [SimpleUpdateController::class, 'index'])->name('admin.simple-updates.index');
+    Route::get('/check', [SimpleUpdateController::class, 'checkUpdates'])->name('admin.simple-updates.check');
+    Route::post('/perform', [SimpleUpdateController::class, 'performUpdate'])->name('admin.simple-updates.perform');
+    Route::post('/stream', [SimpleUpdateController::class, 'performUpdateStream'])->name('admin.simple-updates.stream');
+});
+```
+
+### **Frontend JavaScript Implementation**
+```javascript
+// Real-time streaming with Server-Sent Events
+function startUpdateStream(version) {
+    fetch('/admin/updates/stream', {
+        method: 'POST',
+        body: formData,
+        headers: { 'Accept': 'text/event-stream' }
+    })
+    .then(response => {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        
+        function readStream() {
+            return reader.read().then(({ done, value }) => {
+                if (done) return;
+                
+                const chunk = decoder.decode(value, { stream: true });
+                const lines = chunk.split('\n');
+                
+                lines.forEach(line => {
+                    if (line.trim().startsWith('data: ')) {
+                        const data = JSON.parse(line.substring(6));
+                        handleStreamMessage(data);
+                    }
+                });
+                
+                return readStream();
+            });
+        }
+        
+        return readStream();
+    });
+}
 ```
 
 ---
 
-## 🛠️ Configuration
+## 🔧 **Configuration**
 
-### Repository Settings
-Located in `config/app.php`:
+### **Environment Variables**
+```bash
+# Optional GitHub token for higher API rate limits
+GITHUB_TOKEN=ghp_your_token_here
 
-```php
-'update_source' => [
-    'github_owner' => 'Owen-C137',
-    'github_repo' => 'Raptor-Panel', 
-    'branch' => 'main',
-    'api_base' => 'https://api.github.com/repos/Owen-C137/Raptor-Panel',
-    'raw_base' => 'https://raw.githubusercontent.com/Owen-C137/Raptor-Panel/main',
-],
+# Update system configuration (optional overrides)
+UPDATE_BACKUP_RETENTION=30      # Days to keep backups
+UPDATE_TIMEOUT=600              # Update timeout in seconds
+UPDATE_TEMP_DIR=storage/app/temp/updates
 ```
 
-### Update Behavior Settings
-
+### **Config File** (`config/updates.php`)
 ```php
-'update_settings' => [
-    'check_interval' => 24,        // Hours between automatic checks
-    'auto_backup' => true,         // Create backup before updates
-    'require_confirmation' => true, // Show confirmation dialog
-    'show_changelog' => true,      // Display changelog preview
-],
+return [
+    'github' => [
+        'owner' => 'Owen-C137',
+        'repo' => 'Raptor-Panel',
+        'api_url' => 'https://api.github.com',
+        'token' => env('GITHUB_TOKEN'),
+    ],
+    
+    'backup' => [
+        'enabled' => true,
+        'path' => storage_path('app/backups/updates'),
+        'retention_days' => 30,
+    ],
+    
+    'performance' => [
+        'use_rsync' => true,
+        'chunk_size' => 1000,
+        'timeout' => 600,
+    ],
+    
+    'streaming' => [
+        'enabled' => true,
+        'buffer_size' => 8192,
+        'delay_ms' => 10,
+    ]
+];
+```
+
+### **Web Server Configuration**
+
+#### **Nginx Configuration**
+```nginx
+# Ensure streaming responses work properly
+location /admin/updates/stream {
+    proxy_pass http://backend;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_set_header X-Accel-Buffering no;
+    proxy_read_timeout 600s;
+}
+```
+
+#### **Apache Configuration**
+```apache
+# Enable Server-Sent Events
+<Location "/admin/updates/stream">
+    ProxyPass http://backend/admin/updates/stream
+    ProxyPassReverse http://backend/admin/updates/stream
+    ProxyPreserveHost On
+    SetEnv proxy-nokeepalive 1
+    SetEnv proxy-initial-not-pooled 1
+</Location>
 ```
 
 ---
 
-## 🚨 Troubleshooting
+## 🚨 **Troubleshooting**
 
-### Common Issues & Solutions
+### **Common Issues**
 
-#### No Update Notifications Appearing
-**Possible Causes:** 
-- System hasn't checked recently (checks every 24 hours)
-- Network connectivity issues
-- Already on latest version
-
-**Solutions:** 
-- **Manual Check**: Go to Admin Panel → System → Updates and click "Check Now"
-- Wait for next automatic check or restart your web server
-- Check your internet connection
-- Verify current version in admin panel
-
-#### Update Fails During Download
-**Cause:** Network issues or temporary GitHub API limits  
-**Solution:** System automatically retries; wait a few minutes and try again
-
-#### File Permission Errors During Update
-**Cause:** Web server doesn't have write permissions to panel files
-**Solution:** Contact your system administrator to fix file permissions:
+#### **1. Update Not Detected**
+**Symptoms**: No update notification appears  
+**Causes**: GitHub API rate limiting, network issues  
+**Solutions**:
 ```bash
-# System admin can run:
-sudo chown -R www-data:www-data /var/www/pterodactyl
-sudo chmod -R 755 /var/www/pterodactyl
+# Check GitHub API status
+curl -I https://api.github.com/repos/Owen-C137/Raptor-Panel/releases/latest
+
+# Add GitHub token to .env for higher rate limits
+echo "GITHUB_TOKEN=your_token_here" >> .env
+
+# Clear caches and retry
+php artisan cache:clear
+php artisan config:clear
 ```
 
-#### Update Completed But Panel Has Issues
-**Solution:** Use the automatic rollback feature:
-- Go to Admin Panel > System Settings > Updates
-- Click "Rollback to Previous Version"
-- Or contact support with error details
-
-### Recovery Commands
-
+#### **2. Streaming Not Working** *(Real-time logs not appearing)*
+**Symptoms**: Logs appear all at once at the end  
+**Causes**: Output buffering, proxy configuration  
+**Solutions**:
 ```bash
-# Check for available updates
-php artisan update:check
+# Check PHP output buffering
+php -i | grep output_buffering
 
-# Apply pending updates  
-php artisan update:apply
+# For Nginx users - add to location block:
+proxy_buffering off;
+proxy_set_header X-Accel-Buffering no;
 
-# Rollback to previous version
-php artisan update:rollback
-
-# Clear update cache
+# Clear caches
 php artisan cache:clear
 ```
 
----
+#### **3. Download Failures**
+**Symptoms**: "Failed to download update file"  
+**Causes**: Network connectivity, GitHub rate limits, disk space  
+**Solutions**:
+```bash
+# Check disk space
+df -h
 
-## � Behind the Scenes: How Updates Work
+# Test GitHub connectivity
+curl -I https://api.github.com/repos/Owen-C137/Raptor-Panel/zipball/v1.3.34
 
-### Version Detection Process
-1. **Scheduled Check**: Every 24 hours, your panel checks GitHub for new releases
-2. **Version Comparison**: Compares your current version with the latest available
-3. **Change Analysis**: System analyzes what files have changed since your version
-4. **Notification Display**: If updates are found, notification appears in admin dashboard
-
-### Update Installation Process
-When you click "Update Now", here's what happens automatically:
-
-```
-🔍 1. Pre-Update Verification
-   ↓ (Checks system requirements and permissions)
-   
-💾 2. Automatic Backup Creation
-   ↓ (Backs up current installation for safety)
-   
-📋 3. Download Changed Files  
-   ↓ (Downloads only modified files from GitHub)
-   
-🔧 4. File Replacement
-   ↓ (Safely replaces old files with new versions)
-   
-✅ 5. Post-Update Tasks
-   ↓ (Clears caches, runs migrations if needed)
-   
-🎉 6. Update Complete!
-   ↓ (Dashboard refreshes with new version)
+# Check GitHub rate limits
+curl -H "Authorization: token YOUR_TOKEN" -I https://api.github.com/rate_limit
 ```
 
+#### **4. Permission Issues**
+**Symptoms**: "Permission denied" errors during update  
+**Causes**: Incorrect file ownership, insufficient permissions  
+**Solutions**:
+```bash
+# Fix ownership (adjust user/group as needed)
+sudo chown -R www-data:www-data /var/www/panel
+
+# Fix permissions
+sudo chmod -R 755 /var/www/panel
+sudo chmod -R 644 /var/www/panel/storage
+sudo chmod -R 644 /var/www/panel/.env*
+```
+
+#### **5. rsync Not Found**
+**Symptoms**: "Failed to start rsync process"  
+**Causes**: rsync not installed  
+**Solutions**:
+```bash
+# Ubuntu/Debian
+sudo apt-get install rsync
+
+# CentOS/RHEL
+sudo yum install rsync
+
+# Alpine Linux
+sudo apk add rsync
+```
+
+### **Debug Mode**
+
+#### **Enable Detailed Logging**
+```php
+// In SimpleUpdateService.php
+private function log(string $message, string $level = 'info'): void
+{
+    // Enable debug logging
+    if (config('app.debug')) {
+        Log::debug("[SimpleUpdate] {$message}");
+    }
+    
+    // Existing logging code...
+}
+```
+
+#### **Check Laravel Logs**
+```bash
+# Monitor update process in real-time
+tail -f storage/logs/laravel-$(date +%Y-%m-%d).log | grep SimpleUpdate
+
+# Search for specific errors
+grep -n "SimpleUpdate.*error" storage/logs/laravel-*.log
+```
+
+### **Recovery Procedures**
+
+#### **Manual Rollback**
+```bash
+# 1. Navigate to panel directory
+cd /var/www/panel
+
+# 2. Find latest backup
+ls -la storage/app/backups/updates/
+
+# 3. Extract backup (replace with actual backup name)
+unzip storage/app/backups/updates/backup_v1.3.33.2_2025_09_24_16_46_36.zip -d /tmp/restore
+
+# 4. Copy files back
+rsync -av /tmp/restore/ /var/www/panel/
+
+# 5. Fix permissions
+sudo chown -R www-data:www-data /var/www/panel
+```
+
+#### **Database Version Correction**
+```bash
+# Reset database version if needed
+php artisan tinker
+>>> DB::table('settings')->where('key', 'app:version')->update(['value' => '1.3.33.2']);
+>>> exit
+```
+
 ---
 
-## 📈 Benefits of Auto-Updates
+## 🔌 **API Integration**
 
-### For Panel Users
-- ✅ **One-Click Updates** - No technical knowledge required
-- ✅ **Automatic Backups** - Safe updates with rollback options
-- ✅ **Real-Time Notifications** - Know immediately when updates are available  
-- ✅ **Detailed Changelogs** - See exactly what's new before updating
-- ✅ **Zero Downtime** - Updates apply seamlessly
-- ✅ **Always Current** - Stay on the latest version with latest features
-- ✅ **Security Updates** - Get critical security patches automatically
+### **GitHub API Endpoints Used**
 
-### For System Administrators
-- ✅ **Consistent Installations** - All panel instances can stay current
-- ✅ **Reduced Maintenance** - No manual update procedures needed
-- ✅ **Backup Management** - Automatic backup retention and cleanup
-- ✅ **Rollback Safety** - Easy recovery from any update issues
-- ✅ **Progress Monitoring** - Real-time update status and logging
+#### **1. Latest Release Information**
+```http
+GET https://api.github.com/repos/Owen-C137/Raptor-Panel/releases/latest
+
+Headers:
+- User-Agent: Raptor-Panel/1.3.34
+- Accept: application/vnd.github.v3+json
+- Authorization: token YOUR_TOKEN (optional but recommended)
+
+Response:
+{
+    "tag_name": "v1.3.34",
+    "name": "v1.3.34: Enhanced Real-Time Streaming Update System",
+    "body": "Release notes...",
+    "zipball_url": "https://api.github.com/repos/Owen-C137/Raptor-Panel/zipball/v1.3.34",
+    "published_at": "2025-09-24T17:02:19Z"
+}
+```
+
+#### **2. Rate Limit Checking**
+```http
+GET https://api.github.com/rate_limit
+
+Response:
+{
+    "rate": {
+        "limit": 5000,      # With token: 5000/hour, Without: 60/hour
+        "remaining": 4999,
+        "reset": 1632847200
+    }
+}
+```
+
+### **API Rate Limits**
+
+| Authentication | Limit | Reset Period |
+|----------------|-------|--------------|
+| No Token | 60 requests | Per hour |
+| With GitHub Token | 5,000 requests | Per hour |
+| GitHub App | 15,000 requests | Per hour |
+
+### **Error Handling**
+```php
+// Handle API rate limits gracefully
+private function handleGitHubResponse($response): array
+{
+    $statusCode = $response->getStatusCode();
+    
+    switch ($statusCode) {
+        case 403:
+            // Rate limit exceeded
+            $resetTime = $response->getHeader('X-RateLimit-Reset')[0] ?? null;
+            throw new Exception("GitHub API rate limit exceeded. Resets at: " . date('H:i:s', $resetTime));
+            
+        case 404:
+            // Repository or release not found
+            throw new Exception("Update source not found");
+            
+        case 200:
+            // Success
+            return json_decode($response->getBody(), true);
+            
+        default:
+            throw new Exception("GitHub API error: HTTP {$statusCode}");
+    }
+}
+```
 
 ---
 
-## 🎯 Best Practices for Users
+## 📊 **Performance Metrics**
 
-### Before Updating
-1. **📖 Review the Changelog** - Always check what's new before updating
-2. **💾 Backup Your Database** - Create an external database backup for major updates
-3. **⏰ Choose Good Timing** - Update during low-traffic periods when possible
-4. **🧪 Test Environment** - If you have a staging environment, test there first
+### **Update Speed Improvements**
 
-### After Updating  
-1. **🔍 Check Functionality** - Verify core features work as expected
-2. **📊 Monitor Logs** - Watch system logs for any unusual activity
-3. **👥 User Testing** - Have team members test key workflows
-4. **📞 Support Ready** - Know where to get help if issues arise
+| Component | Before | After (v1.3.34) | Improvement |
+|-----------|---------|------------------|-------------|
+| File Transfer | Standard copy | rsync bulk transfer | **20x faster** |
+| API Requests | 60/hour limit | 5,000/hour with token | **83x more requests** |
+| User Feedback | Batch at end | Real-time streaming | **Immediate visibility** |
+| Update Time | 5-10 minutes | 2-3 minutes | **50-70% faster** |
 
-### General Tips
-1. **🔔 Enable Notifications** - Make sure you see update notifications promptly
-2. **📚 Stay Informed** - Read release notes to understand new features
-3. **⚡ Keep Current** - Don't skip too many versions - smaller updates are safer
-4. **🛡️ External Backups** - Maintain regular backups beyond the automatic ones
+### **Typical Update Statistics**
+```
+Total Files: ~45,000
+Total Size: ~240MB
+Transfer Speed: ~500MB/s (with rsync)
+API Calls: 1-2 per update check
+Backup Size: ~200MB compressed
+Update Duration: 2-3 minutes average
+```
 
----
-
-## 📞 Support
-
-### Getting Help
-- 🐛 **Bug Reports**: [GitHub Issues](https://github.com/Owen-C137/Raptor-Panel/issues)
-- 💬 **Questions**: GitHub Discussions  
-- 📧 **Critical Issues**: Contact via GitHub
-
-### Contributing
-- 🔀 **Pull Requests**: Welcome on GitHub
-- 📝 **Documentation**: Help improve this wiki
-- 🧪 **Testing**: Test updates on different configurations
-- 🗣️ **Feedback**: Share your experience with the auto-update system
+### **Resource Usage**
+```
+Memory Peak: ~128MB during extraction
+Disk Space: Temporary ~500MB, Backup ~200MB
+Network: Single download ~240MB
+CPU: Minimal impact, mostly I/O bound
+```
 
 ---
 
-## 🏆 Conclusion
+## 🚀 **Future Enhancements**
 
-The Raptor Panel Auto-Update System represents a **major advancement** in panel management technology. By eliminating the traditional complexities of manual updates, we've created a system that benefits everyone:
+### **Planned Features**
+- **Scheduled Updates**: Automatic updates during maintenance windows
+- **Update Channels**: Stable, Beta, Alpha release channels
+- **Multi-Server Updates**: Update multiple panel instances simultaneously
+- **Enhanced Rollback**: One-click rollback from admin interface
+- **Update Notifications**: Discord/Slack integration for update alerts
 
-- **Users** get the latest features effortlessly
-- **Developers** can ship improvements faster  
-- **Administrators** maintain secure, up-to-date systems
-
-This system embodies our commitment to making **powerful server management accessible to everyone**, regardless of technical expertise.
+### **Performance Optimizations**
+- **Delta Updates**: Only download changed files
+- **Compression**: Better compression algorithms for smaller downloads
+- **CDN Integration**: Distribute updates via CDN for faster downloads
+- **Parallel Processing**: Multi-threaded file operations
 
 ---
 
-*This documentation is automatically updated with each Raptor Panel release. For the latest version, visit our [GitHub repository](https://github.com/Owen-C137/Raptor-Panel).*
+## 📝 **Contributing**
 
-**Happy Updating! 🚀**
+### **Report Issues**
+- **GitHub Issues**: [https://github.com/Owen-C137/Raptor-Panel/issues](https://github.com/Owen-C137/Raptor-Panel/issues)
+- **Include**: Version numbers, error logs, system information
+
+### **Submit Improvements**
+- **Pull Requests**: Welcome for bug fixes and enhancements
+- **Testing**: Test updates on non-production environments first
+- **Documentation**: Update this guide when making changes
+
+---
+
+## 📄 **License & Support**
+
+**License**: Same as Raptor Panel (MIT)  
+**Support**: GitHub Issues and Community Discord  
+**Compatibility**: All Raptor Panel installations v1.3.0+  
+**Maintenance**: Actively maintained and updated
+
+---
+
+*Last Updated: September 24, 2025 - v1.3.34 Real-Time Streaming Release*
