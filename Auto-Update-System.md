@@ -483,7 +483,11 @@ sudo chmod -R 755 /var/www/panel
 sudo chmod -R 644 /var/www/panel/storage
 sudo chmod -R 644 /var/www/panel/.env*
 ```
-
+#### **Update failed: Rsync failed with exit code: 23**
+Run this: 
+sudo chmod -R 775 /var/www/raptorpanel_main/storage
+sudo chmod -R 775 /var/www/raptorpanel_main/bootstrap/cache
+```
 #### **5. rsync Not Found**
 **Symptoms**: "Failed to start rsync process"  
 **Causes**: rsync not installed  
